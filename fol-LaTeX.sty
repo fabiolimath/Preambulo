@@ -734,7 +734,12 @@
       node[pos=0, below, red] {$#1=\PP@b-#2^2$};                             % h = 2a^2 - v^2
 
     % --- Região sombreada entre as curvas, na faixa escolhida (q) ---
-    \addplot[gray!30, opacity=0.6] fill between[of=PP@esq and PP@dir, soft clip={domain y=#4*#3:#5*#3}];
+    % Região entre as parábolas, só na faixa escolhida. Use \t*\t, não \t^2:
+    % com \t negativo, \t^2 vira -1^2 = -1.
+    \fill[gray!30, opacity=0.6]
+      plot[domain=#4*#3:#5*#3, samples=100, variable=\t] ({\t*\t},{\t})            % parábola da esquerda
+      -- plot[domain=#5*#3:#4*#3, samples=100, variable=\t] ({\PP@b-\t*\t},{\t})  % parábola da direita, de volta
+      -- cycle;
 
     % --- Pontos de interseção ---
     \addplot[only marks, black!60, mark=*] coordinates {(\PP@a,#3) (\PP@a,-#3) (0,0) (\PP@b,0)};
