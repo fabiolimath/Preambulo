@@ -101,6 +101,108 @@
 \newcommand{\fol@esc}{1}
 \newcommand{\EscalaFiguras}[1]{\renewcommand{\fol@escala}{#1}}
 
+% Figuras de sólidos de revolução: comandos com * giram a figura.
+% Sem *, o eixo de revolução fica na vertical (no \ParaboloideEparaboloide, na
+% horizontal); com *, fica na outra posição. Assim o plano coordenado sempre
+% aparece na mesma posição (xy, xz, yz: 1º eixo na horizontal) e só o
+% desenho muda: \EsferaEcone{x}{z}{2}{o} tem o cone em torno de z, e
+% \EsferaEcone*{x}{z}{2}{o} tem o cone em torno de x.
+% q indica sempre a parte da figura como ela aparece (t = metade de cima etc.).
+
+% Infraestrutura comum. Coordenadas lógicas (p, a): p atravessa o eixo de
+% revolução e a corre ao longo dele. Sem giro, (h, v) = (p, a); com giro, (a, p).
+\newif\iffol@giro
+% Sistema de coordenadas lógicas: (fol cs:{p},{a})
+\tikzdeclarecoordinatesystem{fol}{\fol@cs#1\fol@stop}
+\def\fol@cs#1,#2\fol@stop{%
+  \iffol@giro\def\fol@tmp{(axis cs:{#2},{#1})}\else\def\fol@tmp{(axis cs:{#1},{#2})}\fi
+  \expandafter\tikz@scan@one@point\expandafter\pgfutil@firstofone\fol@tmp\relax}
+\def\fol@curva@n[#1]#2#3{\addplot[#1] ({#2},{#3})}
+\def\fol@curva@g[#1]#2#3{\addplot[#1] ({#3},{#2})}
+% Âncoras dos tiques com giro (reflexão na diagonal)
+\@namedef{fol@am@north east}{north east}\@namedef{fol@am@north west}{south east}
+\@namedef{fol@am@south east}{north west}\@namedef{fol@am@south west}{south west}
+
+% Prepara um desenho. #1, #2: eixos (horizontal e vertical).
+% Define (fol cs:{p},{a}), plot[domain=domínio, samples=100, variable=\t] (fol cs:{p(\t)},{a(\t)}), \fol@curva[opções]{p(x)}{a(x)},
+% os nomes \fol@np e \fol@na das variáveis p e a, e as posições lógicas de
+% rótulos fol@N, fol@S, fol@E, fol@W, fol@NE, fol@NW, fol@SE, fol@SW.
+\def\fol@prep#1#2{%
+  \iffol@giro
+    \let\fol@curva\fol@curva@g
+    \def\fol@np{#2}\def\fol@na{#1}%
+    \tikzset{fol@N/.style={right}, fol@S/.style={left}, fol@E/.style={above}, fol@W/.style={below},
+             fol@NE/.style={above right}, fol@NW/.style={below right}, fol@SE/.style={above left}, fol@SW/.style={below left}}%
+  \else
+    \let\fol@curva\fol@curva@n
+    \def\fol@np{#1}\def\fol@na{#2}%
+    \tikzset{fol@N/.style={above}, fol@S/.style={below}, fol@E/.style={right}, fol@W/.style={left},
+             fol@NE/.style={above right}, fol@NW/.style={above left}, fol@SE/.style={below right}, fol@SW/.style={below left}}%
+  \fi
+  \pgfplotsset{fol@t/.style={xtick=\empty, ytick=\empty}}%
+}
+
+% Tiques em coordenadas lógicas: \fol@tq{p ou a}{m (principal) ou e (extra)}{posições}{rótulos}{âncora}
+% A âncora é a da figura sem giro; com giro, é refletida. Rótulos vazios: os números.
+\def\fol@tq#1#2#3#4#5{%
+  \iffol@giro\edef\fol@ancr{\csname fol@am@#5\endcsname}\else\def\fol@ancr{#5}\fi
+  \if p#1\iffol@giro\def\fol@L{y}\else\def\fol@L{x}\fi\else\iffol@giro\def\fol@L{x}\else\def\fol@L{y}\fi\fi
+  \edef\fol@tmp{\noexpand\csname fol@tq@\fol@L @#2\endcsname{\unexpanded{#3}}{\unexpanded{#4}}{\fol@ancr}}\fol@tmp
+}
+\def\fol@tq@x@m#1#2#3{\pgfplotsset{fol@t/.append style={xtick={#1}, x tick label style={anchor=#3}}}%
+  \if\relax\detokenize{#2}\relax\else\pgfplotsset{fol@t/.append style={xticklabels={#2}}}\fi}
+\def\fol@tq@y@m#1#2#3{\pgfplotsset{fol@t/.append style={ytick={#1}, y tick label style={anchor=#3}}}%
+  \if\relax\detokenize{#2}\relax\else\pgfplotsset{fol@t/.append style={yticklabels={#2}}}\fi}
+\def\fol@tq@x@e#1#2#3{\pgfplotsset{fol@t/.append style={extra x ticks={#1}, extra x tick style={x tick label style={anchor=#3}}}}%
+  \if\relax\detokenize{#2}\relax\else\pgfplotsset{fol@t/.append style={extra x tick labels={#2}}}\fi}
+\def\fol@tq@y@e#1#2#3{\pgfplotsset{fol@t/.append style={extra y ticks={#1}, extra y tick style={y tick label style={anchor=#3}}}}%
+  \if\relax\detokenize{#2}\relax\else\pgfplotsset{fol@t/.append style={extra y tick labels={#2}}}\fi}
+
+% Limites em coordenadas lógicas: \fol@lim{p mín}{p máx}{a mín}{a máx}
+\def\fol@lim#1#2#3#4{\iffol@giro
+  \pgfplotsset{fol@t/.append style={xmin={#3}, xmax={#4}, ymin={#1}, ymax={#2}}}\else
+  \pgfplotsset{fol@t/.append style={xmin={#1}, xmax={#2}, ymin={#3}, ymax={#4}}}\fi}
+
+% Ponto de interseção, em coordenadas lógicas
+\def\fol@ponto#1#2{\pgfmathsetmacro{\fol@pp}{#1}\pgfmathsetmacro{\fol@pa}{#2}%
+  \iffol@giro\edef\fol@tmp{(\fol@pa,\fol@pp)}\else\edef\fol@tmp{(\fol@pp,\fol@pa)}\fi
+  \edef\fol@tmp{\noexpand\addplot[only marks, black!60, mark=*] coordinates {\fol@tmp};}\fol@tmp}
+
+% Partes (q): retângulo de recorte, em múltiplos de H (horizontal) e V (vertical)
+\@namedef{fol@q@1}{{0}{1}{0}{1}}  \@namedef{fol@q@2}{{-1}{0}{0}{1}}
+\@namedef{fol@q@3}{{-1}{0}{-1}{0}} \@namedef{fol@q@4}{{0}{1}{-1}{0}}
+\@namedef{fol@q@t}{{-1}{1}{0}{1}}  \@namedef{fol@q@b}{{-1}{1}{-1}{0}}
+\@namedef{fol@q@d}{{0}{1}{-1}{1}}  \@namedef{fol@q@e}{{-1}{0}{-1}{1}}
+\@namedef{fol@q@r}{{0}{1}{-1}{1}}  \@namedef{fol@q@l}{{-1}{0}{-1}{1}}
+\@namedef{fol@q@o}{{-1}{1}{-1}{1}}
+\def\fol@clip#1#2#3{\edef\fol@tmp{\csname fol@q@#1\endcsname}\expandafter\fol@clip@\fol@tmp{#2}{#3}}
+\def\fol@clip@#1#2#3#4#5#6{\clip[overlay] (axis cs:{#1*(#5)},{#3*(#6)}) rectangle (axis cs:{#2*(#5)},{#4*(#6)});}
+
+% Confere q: \fol@qok{comando}{q}{proibidos sem giro}{proibidos com giro}{código}
+\def\fol@qok#1#2#3#4#5{%
+  \@ifundefined{fol@q@#2}%
+    {\PackageError{#1}{q = '#2' invalido}{Use 1, 2, 3, 4, t, b, d, e (ou l, r) ou o.}}%
+    {\iffol@giro\in@{,#2,}{,#4,}\else\in@{,#2,}{,#3,}\fi
+     \ifin@\PackageError{#1}{q = '#2' invalido}{Nessa parte da figura nao ha regiao.}\else#5\fi}%
+}
+
+% Rótulo exato de um número dado por expressão: \fol@rotulo{expr}{\macro}.
+% Inteiro -> o inteiro; raiz de inteiro -> \sqrt{n}; senão, o número.
+\def\fol@rotulo#1#2{%
+  \pgfmathsetmacro{\fol@rv}{#1}%
+  \pgfmathtruncatemacro{\fol@rn}{round((#1)*(#1))}%
+  \pgfmathtruncatemacro{\fol@rok}{abs((#1)*(#1)-\fol@rn)<0.0005}%
+  \ifnum\fol@rok=1 \fol@raiz{\fol@rn}{#2}\else\edef#2{\noexpand\pgfmathprintnumber{\fol@rv}}\fi
+}
+
+% Raiz exata para rótulos: \fol@raiz{n}{\macro} guarda em \macro o inteiro
+% sqrt(n), se n for quadrado perfeito, ou \sqrt{n}. n deve ser inteiro.
+\def\fol@raiz#1#2{%
+  \pgfmathtruncatemacro{\fol@rr}{round(sqrt(#1))}%
+  \pgfmathtruncatemacro{\fol@rq}{\fol@rr*\fol@rr}%
+  \ifnum\fol@rq=#1\relax\edef#2{\fol@rr}\else\edef#2{\noexpand\sqrt{#1}}\fi
+}
+
 % \Aro{eixo h}{eixo v}{raio menor}{raio maior}{q}: região entre dois círculos
 % de centro na origem, com quadrante(s) sombreado(s)
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -110,8 +212,9 @@
 % Dois círculos de centro na origem, de raios r < R, num plano coordenado,
 % com parte da região entre eles (coroa circular) sombreada.
 % Uso: \Aro{eixo horizontal}{eixo vertical}{r}{R}{q}
-% Ex.: \Aro{x}{y}{1}{2}{1}  % parte do aro no 1º quadrante do plano xy
-%      \Aro{y}{z}{1}{3}{t}  % metade de cima do aro no plano yz
+% Ex.: \Aro{x}{y}{1}{2}{1}        % parte do aro no 1º quadrante do plano xy
+%      \Aro{y}{z}{1}{3}{t}        % metade de cima do aro no plano yz
+%      \aroxy{0}{sqrt(2)}{t}      % raios podem ser expressões: o rótulo sai √2
 % q = 1, 2, 3, 4 : um quadrante
 % q = t, b, l, r : metade de cima (top), de baixo (bottom), esquerda (left) ou direita (right)
 % q = o          : aro todo
@@ -121,29 +224,36 @@
 % #5, #6: ângulos inicial (i) e final (j)
 \newcommand{\AroAux}[6]{%
 \begin{tikzpicture}[scale=2*\fol@esc]
+  \pgfmathsetmacro{\AR@r}{#3}\pgfmathsetmacro{\AR@R}{#4}   % raios como números
+  \fol@rotulo{#3}{\AR@rl}\fol@rotulo{#4}{\AR@Rl}           % e como rótulos exatos
+  \ifdim\AR@r pt=0pt\relax
+    \pgfplotsset{AR@t/.style={xtick=\empty}}%               % raio menor 0: sem tique
+  \else
+    \pgfplotsset{AR@t/.style={xtick={\AR@r}, xticklabels={$\AR@rl$}}}%
+  \fi
   \begin{axis}[
       xlabel={$#1$}, ylabel={$#2$},
       axis equal image,                % mantém escala para círculos não ficarem ovalados
-      xmin=-1.2*#4, xmax=1.2*#4, ymin=-1.2*#4, ymax=1.2*#4, % mesma margem do \EsferaNcilindro
-      xtick={#3}, ytick=\empty,
+      xmin=-1.2*\AR@R, xmax=1.2*\AR@R, ymin=-1.2*\AR@R, ymax=1.2*\AR@R, % mesma margem do \EsferaNcilindro
+      AR@t, ytick=\empty,
       x tick label style={anchor=north east}, % raio menor abaixo e à esquerda do tique
-      extra x ticks={#4},
+      extra x ticks={\AR@R}, extra x tick labels={$\AR@Rl$},
       extra x tick style={x tick label style={anchor=north west}}, % raio maior abaixo e à direita do tique
       every axis x label/.style={at={(ticklabel* cs:0.97)}, anchor=north},
       every axis y label/.style={at={(ticklabel* cs:0.97)}, anchor=east},
     ]
 
     % --- Curvas ---
-    \addplot[thick, blue, domain=0:360, samples=360]({#3*cos(x)},{#3*sin(x)});
-    \addplot[thick, blue, domain=0:360, samples=360]({#4*cos(x)},{#4*sin(x)});
+    \addplot[thick, blue, domain=0:360, samples=360]({\AR@r*cos(x)},{\AR@r*sin(x)});
+    \addplot[thick, blue, domain=0:360, samples=360]({\AR@R*cos(x)},{\AR@R*sin(x)});
 
     % --- Região sombreada ---
     \path[fill=gray!30, opacity=0.6]
-      (axis cs:{#4*cos(#5)},{#4*sin(#5)})              % Ponto inicial, no círculo maior
-      arc[start angle=#5, end angle=#6, radius=#4]      % Arco do círculo maior, de i a j
-      -- (axis cs:{#3*cos(#6)},{#3*sin(#6)})           % Segmento até o círculo menor
-      arc[start angle=#6, end angle=#5, radius=#3]      % Arco do círculo menor, de volta de j a i
-      -- cycle;                                         % Fecha no ponto inicial
+      (axis cs:{\AR@R*cos(#5)},{\AR@R*sin(#5)})              % Ponto inicial, no círculo maior
+      arc[start angle=#5, end angle=#6, radius=\AR@R]         % Arco do círculo maior, de i a j
+      -- (axis cs:{\AR@r*cos(#6)},{\AR@r*sin(#6)})            % Segmento até o círculo menor
+      arc[start angle=#6, end angle=#5, radius=\AR@r]         % Arco do círculo menor, de volta de j a i
+      -- cycle;                                               % Fecha no ponto inicial
 
   \end{axis}
 \end{tikzpicture}%
@@ -188,118 +298,84 @@
 % de interseção e parte de uma região sombreada:
 %   \EsferaNcilindro : calotas do círculo FORA do cilindro (|h| >= a)
 %   \EsferaEcilindro : faixa do círculo DENTRO do cilindro (|h| <= a)
+% Com *, o eixo do cilindro fica na horizontal (retas v = ±a).
 % Uso: \EsferaNcilindro{eixo horizontal}{eixo vertical}{a}{r}{q}
 %      \EsferaEcilindro{eixo horizontal}{eixo vertical}{a}{r}{q}
-% Ex.: \EsferaNcilindro{y}{z}{2}{3}{d}  % só a calota da direita, no plano yz
-%      \EsferaEcilindro{y}{z}{2}{3}{o}  % a faixa toda, no plano yz
+% Ex.: \EsferaNcilindro{y}{z}{2}{3}{d}   % só a calota da direita, no plano yz
+%      \EsferaEcilindro{y}{z}{2}{3}{o}   % a faixa toda, no plano yz
+%      \EsferaEcilindro*{x}{y}{2}{3}{t}  % cilindro de eixo x, metade de cima
 % q = 1, 2, 3, 4 : parte da região num quadrante
 % q = t, b, d, e : metade de cima (top), de baixo (bottom), direita ou esquerda
 %                  (l e r também valem, como no \Aro)
 % q = o          : a região toda
 
-
-% Regiões sombreadas. Recebem #1 = a, #2 = r; usam \EC@yint e \EC@ang.
+% Regiões sombreadas, em coordenadas lógicas. Recebem #1 = a, #2 = r.
 \def\EC@regiao@N#1#2{%
-    \path[fill=gray!30, opacity=0.6]                               % Calota da direita
-      (axis cs:#1,-\EC@yint)                                        % Ponto inicial, embaixo
-      arc[start angle=-\EC@ang, end angle=\EC@ang, radius=#2]       % Arco do círculo
-      -- cycle;                                                     % Fecha pelo segmento vertical
-    \path[fill=gray!30, opacity=0.6]                               % Calota da esquerda
-      (axis cs:-#1,\EC@yint)                                        % Ponto inicial, em cima
-      arc[start angle=180-\EC@ang, end angle=180+\EC@ang, radius=#2]
-      -- cycle;
+    \path[fill=gray!30, opacity=0.6]                               % Calota de p >= a
+      plot[domain=-\EC@ang:\EC@ang, samples=100, variable=\t] (fol cs:{#2*cos(\t)},{#2*sin(\t)}) -- cycle;
+    \path[fill=gray!30, opacity=0.6]                               % Calota de p <= -a
+      plot[domain=180-\EC@ang:180+\EC@ang, samples=100, variable=\t] (fol cs:{#2*cos(\t)},{#2*sin(\t)}) -- cycle;
 }
 \def\EC@regiao@E#1#2{%
-    \path[fill=gray!30, opacity=0.6]                               % Faixa entre h = -a e h = a
-      (axis cs:#1,\EC@yint)                                         % Ponto inicial, em cima à direita
-      arc[start angle=\EC@ang, end angle=180-\EC@ang, radius=#2]    % Arco de cima
-      -- (axis cs:-#1,-\EC@yint)                                    % Segmento vertical h = -a
-      arc[start angle=180+\EC@ang, end angle=360-\EC@ang, radius=#2] % Arco de baixo
-      -- cycle;                                                     % Fecha pelo segmento h = a
+    \path[fill=gray!30, opacity=0.6]                               % Faixa entre p = -a e p = a
+      plot[domain=\EC@ang:180-\EC@ang, samples=100, variable=\t] (fol cs:{#2*cos(\t)},{#2*sin(\t)})       % Arco de cima
+      -- plot[domain=180+\EC@ang:360-\EC@ang, samples=100, variable=\t] (fol cs:{#2*cos(\t)},{#2*sin(\t)}) % Arco de baixo
+      -- cycle;
 }
 
-% Tiques do eixo horizontal. Recebem #1 = a, #2 = r. Os de "extra x ticks"
-% ficam à direita do tique: r nas duas regiões, -a nas calotas (N) e a na faixa (E).
-\pgfplotsset{
-  EC@ticks@N/.style 2 args={xtick={-#2,0,#1}, extra x ticks={-#1,#2}},
-  EC@ticks@E/.style 2 args={xtick={-#2,-#1,0}, extra x ticks={#1,#2}},
-}
-
-% Comando auxiliar, com a região definida explicitamente
+% Comando auxiliar
 % #1, #2: eixos (horizontal e vertical)   #3: raio do cilindro (a)   #4: raio da esfera (r)
-% #5: região (N = fora do cilindro, E = dentro do cilindro)
-% #6, #7, #8, #9: retângulo de recorte do sombreado, em múltiplos de 1.2r:
-%   h de #6 a #7 e v de #8 a #9 (cada um -1, 0 ou 1)
-\newcommand{\EsferaCilindroAux}[9]{%
+% #5: região (N = fora do cilindro, E = dentro do cilindro)   #6: q
+\newcommand{\EsferaCilindroAux}[6]{%
 \begin{tikzpicture}[scale=2*\fol@esc]
   % === Cálculos automáticos ===
-  \pgfmathsetmacro{\EC@yint}{sqrt(#4*#4 - #3*#3)}   % coordenada vertical das interseções
+  \pgfmathsetmacro{\EC@yint}{sqrt(#4*#4 - #3*#3)}   % coordenada (ao longo do eixo) das interseções
   \pgfmathtruncatemacro{\EC@yintb}{#4*#4 - #3*#3}   % o que vai dentro da raiz, pra impressão
   \pgfmathsetmacro{\EC@ang}{atan(\EC@yint/#3)}      % ângulo correspondente
+  \fol@prep{#1}{#2}%
+  % Tiques de p: os "extra" ficam à direita do tique: r nas duas regiões, -a nas calotas (N) e a na faixa (E)
+  \if N#5\fol@tq{p}{m}{-#4,0,#3}{}{north east}\fol@tq{p}{e}{-#3,#4}{}{north west}%
+  \else\fol@tq{p}{m}{-#4,-#3,0}{}{north east}\fol@tq{p}{e}{#3,#4}{}{north west}\fi
+  % Tiques de a: raio da esfera fora do eixo, evita sobreposições
+  \fol@tq{a}{m}{-\EC@yint,0}{$-\sqrt{\EC@yintb}$,0}{south east}%
+  \fol@tq{a}{e}{\EC@yint}{$\sqrt{\EC@yintb}$}{north east}% interseção positiva abaixo e à esquerda do tique
+  \fol@lim{-1.2*#4}{1.2*#4}{-1.2*#4}{1.2*#4}%
 
   \begin{axis}[
       xlabel={$#1$}, ylabel={$#2$},
       axis equal image,                % mantém escala para círculos não ficarem ovalados
       every axis x label/.style={at={(ticklabel* cs:0.97)}, anchor=north},
       every axis y label/.style={at={(ticklabel* cs:0.97)}, anchor=east},
-      xmin=-1.2*#4, xmax=1.2*#4, ymin=-1.2*#4, ymax=1.2*#4,
-      EC@ticks@#5={#3}{#4},            % tiques do eixo horizontal, conforme a região
-      extra x tick style={x tick label style={anchor=north west}}, % abaixo e à direita do tique
-      ytick={-\EC@yint,0},             % raio da esfera fora do eixo vertical, evita sobreposições
-      yticklabels={$-\sqrt{\EC@yintb}$,0},
-      extra y ticks={\EC@yint},        % interseção positiva...
-      extra y tick labels={$\sqrt{\EC@yintb}$},
-      extra y tick style={y tick label style={anchor=north east}}, % ...abaixo e à esquerda do tique
-      x tick label style={anchor=north east},
-      y tick label style={anchor=south east},
+      fol@t,
     ]
 
     % --- Curvas ---
     \draw[thick, blue] (axis cs:0,0) circle [radius=#4];                      % Círculo de raio r
-    \addplot[thick, red, domain=-1.2*#4:1.2*#4] ({#3}, {x});                  % Reta h = a
-    \addplot[thick, red, domain=-1.2*#4:1.2*#4] ({-#3}, {x});                 % Reta h = -a
+    \fol@curva[thick, red, domain=-1.2*#4:1.2*#4]{#3}{x};                     % Reta p = a
+    \fol@curva[thick, red, domain=-1.2*#4:1.2*#4]{-#3}{x};                    % Reta p = -a
 
     % --- Região sombreada, recortada pela parte escolhida (q) ---
     \begin{scope}
-    \clip (axis cs:{#6*1.2*#4},{#8*1.2*#4}) rectangle (axis cs:{#7*1.2*#4},{#9*1.2*#4});
+    \fol@clip{#6}{1.2*#4}{1.2*#4}
     \csname EC@regiao@#5\endcsname{#3}{#4}
     \end{scope}
 
     % --- Linhas tracejadas ---
-    \addplot[Tracejado] coordinates {(-#3,-\EC@yint) (#3,-\EC@yint)};
-    \addplot[Tracejado] coordinates {(-#3,\EC@yint) (#3,\EC@yint)};
+    \draw[Tracejado] (fol cs:{-#3},{-\EC@yint}) -- (fol cs:{#3},{-\EC@yint});
+    \draw[Tracejado] (fol cs:{-#3},{\EC@yint}) -- (fol cs:{#3},{\EC@yint});
 
     % --- Pontos de interseção ---
-    \addplot[only marks, black!60, mark=*] coordinates {
-      (-#3,\EC@yint) (-#3,-\EC@yint) (#3,-\EC@yint) (#3,\EC@yint)
-    };
+    \fol@ponto{-#3}{\EC@yint}\fol@ponto{-#3}{-\EC@yint}\fol@ponto{#3}{-\EC@yint}\fol@ponto{#3}{\EC@yint}
 
   \end{axis}
 \end{tikzpicture}%
 }
 
-% Tabela de q -> retângulo de recorte. Cada entrada recebe #1, #2 (eixos), #3 (a), #4 (r) e #5 (região).
-\@namedef{EsferaCilindro@1}#1#2#3#4#5{\EsferaCilindroAux{#1}{#2}{#3}{#4}{#5}{0}{1}{0}{1}}
-\@namedef{EsferaCilindro@2}#1#2#3#4#5{\EsferaCilindroAux{#1}{#2}{#3}{#4}{#5}{-1}{0}{0}{1}}
-\@namedef{EsferaCilindro@3}#1#2#3#4#5{\EsferaCilindroAux{#1}{#2}{#3}{#4}{#5}{-1}{0}{-1}{0}}
-\@namedef{EsferaCilindro@4}#1#2#3#4#5{\EsferaCilindroAux{#1}{#2}{#3}{#4}{#5}{0}{1}{-1}{0}}
-\@namedef{EsferaCilindro@t}#1#2#3#4#5{\EsferaCilindroAux{#1}{#2}{#3}{#4}{#5}{-1}{1}{0}{1}}
-\@namedef{EsferaCilindro@b}#1#2#3#4#5{\EsferaCilindroAux{#1}{#2}{#3}{#4}{#5}{-1}{1}{-1}{0}}
-\@namedef{EsferaCilindro@d}#1#2#3#4#5{\EsferaCilindroAux{#1}{#2}{#3}{#4}{#5}{0}{1}{-1}{1}}
-\@namedef{EsferaCilindro@e}#1#2#3#4#5{\EsferaCilindroAux{#1}{#2}{#3}{#4}{#5}{-1}{0}{-1}{1}}
-\@namedef{EsferaCilindro@r}#1#2#3#4#5{\EsferaCilindroAux{#1}{#2}{#3}{#4}{#5}{0}{1}{-1}{1}}
-\@namedef{EsferaCilindro@l}#1#2#3#4#5{\EsferaCilindroAux{#1}{#2}{#3}{#4}{#5}{-1}{0}{-1}{1}}
-\@namedef{EsferaCilindro@o}#1#2#3#4#5{\EsferaCilindroAux{#1}{#2}{#3}{#4}{#5}{-1}{1}{-1}{1}}
-
-% Despacho comum: #1, #2 eixos, #3 a, #4 r, #5 q, #6 região
-\newcommand{\EsferaCilindro@q}[6]{%
-  \@ifundefined{EsferaCilindro@#5}%
-    {\PackageError{EsferaCilindro}{q = '#5' invalido}{Use 1, 2, 3, 4, t, b, d, e (ou l, r) ou o.}}%
-    {\@nameuse{EsferaCilindro@#5}{#1}{#2}{#3}{#4}{#6}}%
-}
-
-\newcommand{\EsferaNcilindro}[6][\fol@escala]{\def\fol@esc{#1}\EsferaCilindro@q{#2}{#3}{#4}{#5}{#6}{N}}
-\newcommand{\EsferaEcilindro}[6][\fol@escala]{\def\fol@esc{#1}\EsferaCilindro@q{#2}{#3}{#4}{#5}{#6}{E}}
+\newcommand{\EsferaNcilindro}{\@ifstar{\fol@girotrue\EsferaCilindro@i{N}}{\fol@girofalse\EsferaCilindro@i{N}}}
+\newcommand{\EsferaEcilindro}{\@ifstar{\fol@girotrue\EsferaCilindro@i{E}}{\fol@girofalse\EsferaCilindro@i{E}}}
+\def\EsferaCilindro@i#1{\@ifnextchar[{\EsferaCilindro@ii{#1}}{\EsferaCilindro@ii{#1}[\fol@escala]}}
+\def\EsferaCilindro@ii#1[#2]#3#4#5#6#7{\def\fol@esc{#2}%
+  \fol@qok{Esfera#1cilindro}{#7}{}{}{\EsferaCilindroAux{#3}{#4}{#5}{#6}{#1}{#7}}}
 % q = 1, 2, 3, 4 : parte das calotas num quadrante
 % q = t, b, d, e : metades: top, bottom, direita ou esquerda (l, r também valem)
 % q = o          : as duas calotas inteiras
@@ -326,6 +402,7 @@
 % (abertura de 45°): as retas h = -a e h = a, as retas v = h e v = -h, os
 % pontos de interseção e parte da região dentro do cilindro e fora do cone
 % (|v| <= |h| <= a, os dois triângulos deitados) sombreada.
+% Com *, o eixo fica na horizontal (retas v = ±a, triângulos em pé).
 % Uso: \CilindroNcone{eixo horizontal}{eixo vertical}{a}{q}
 % Ex.: \CilindroNcone{x}{z}{2}{1}  % triângulo do 1º quadrante, no plano xz
 % q = 1, 2, 3, 4 : parte da região num quadrante
@@ -333,72 +410,51 @@
 %                  (l e r também valem, como no \Aro)
 % q = o          : a região toda
 
-
-% Comando auxiliar, com a região definida explicitamente
-% #1, #2: eixos (horizontal e vertical)   #3: raio do cilindro (a)
-% #4, #5, #6, #7: retângulo de recorte do sombreado, em múltiplos de 1.3a:
-%   h de #4 a #5 e v de #6 a #7 (cada um -1, 0 ou 1)
-\newcommand{\CilindroNconeAux}[7]{%
+% Comando auxiliar. #1, #2: eixos   #3: raio do cilindro (a)   #4: q
+\newcommand{\CilindroNconeAux}[4]{%
 \begin{tikzpicture}[scale=2*\fol@esc]
+  \fol@prep{#1}{#2}%
+  \fol@tq{p}{m}{-#3}{}{north east}\fol@tq{p}{e}{#3}{}{north west}% raio positivo abaixo e à direita do tique
+  \fol@tq{a}{m}{-#3,#3}{}{south east}%
+  \fol@lim{-1.3*#3}{1.3*#3}{-1.3*#3}{1.3*#3}%
   \begin{axis}[
       xlabel={$#1$}, ylabel={$#2$},
       axis equal image,             % mantém escala para os 45° ficarem corretos
-      xmin=-1.3*#3, xmax=1.3*#3, ymin=-1.3*#3, ymax=1.3*#3,
       clip=false,                   % permite que rótulos ultrapassem a área dos eixos
-      xtick={-#3}, ytick={-#3,#3},
-      extra x ticks={#3},           % raio positivo...
-      extra x tick style={x tick label style={anchor=north west}}, % ...abaixo e à direita do tique
-      x tick label style={anchor=north east}, % rótulos abaixo e à esquerda do eixo horizontal
-      y tick label style={anchor=south east}, % rótulos acima e à esquerda do eixo vertical
       every axis x label/.style={at={(ticklabel* cs:0.97)}, anchor=north},
       every axis y label/.style={at={(ticklabel* cs:0.97)}, anchor=east},
+      fol@t,
     ]
 
     % --- Linhas tracejadas ---
-    \addplot[Tracejado] coordinates {(#3,0) (#3,#3)};
-    \addplot[Tracejado] coordinates {(0,#3) (#3,#3)};
+    \draw[Tracejado] (fol cs:{#3},{0}) -- (fol cs:{#3},{#3});
+    \draw[Tracejado] (fol cs:{0},{#3}) -- (fol cs:{#3},{#3});
 
     % --- Curvas ---
-    \addplot[thick, blue, domain=-1.2*#3:1.2*#3] ({#3}, {x}) node[pos=0.85, right, blue] {$#1=#3$};   % Reta h = a
-    \addplot[thick, blue, domain=-1.2*#3:1.2*#3] ({-#3}, {x}) node[pos=0.85, left, blue] {$#1=-#3$};  % Reta h = -a
-    \addplot[thick, red, domain=-1.2*#3:1.2*#3, samples=2] {x} node[pos=1, above, red] {$#2=#1$};     % Reta v = h
-    \addplot[thick, red, domain=-1.2*#3:1.2*#3, samples=2] {-x} node[pos=1, below, red] {$#2=-#1$};   % Reta v = -h
+    \fol@curva[thick, blue, domain=-1.2*#3:1.2*#3]{#3}{x} node[pos=0.85, fol@E, blue] {$\fol@np=#3$};   % Reta p = a
+    \fol@curva[thick, blue, domain=-1.2*#3:1.2*#3]{-#3}{x} node[pos=0.85, fol@W, blue] {$\fol@np=-#3$}; % Reta p = -a
+    \fol@curva[thick, red, domain=-1.2*#3:1.2*#3, samples=2]{x}{x} node[pos=1, fol@N, red] {$\fol@na=\fol@np$};    % Reta a = p
+    \fol@curva[thick, red, domain=-1.2*#3:1.2*#3, samples=2]{x}{-x} node[pos=1, fol@S, red] {$\fol@na=-\fol@np$};  % Reta a = -p
 
     % --- Região sombreada, recortada pela parte escolhida (q) ---
     \begin{scope}
-    \clip (axis cs:{#4*1.3*#3},{#6*1.3*#3}) rectangle (axis cs:{#5*1.3*#3},{#7*1.3*#3});
-    \path[fill=gray!30, opacity=0.6]                                % Triângulo da direita
-      (axis cs:0,0) -- (axis cs:#3,#3) -- (axis cs:#3,-#3) -- cycle;
-    \path[fill=gray!30, opacity=0.6]                                % Triângulo da esquerda
-      (axis cs:0,0) -- (axis cs:-#3,#3) -- (axis cs:-#3,-#3) -- cycle;
+    \fol@clip{#4}{1.3*#3}{1.3*#3}
+    \path[fill=gray!30, opacity=0.6]                                % Triângulo de p > 0
+      (fol cs:{0},{0}) -- (fol cs:{#3},{#3}) -- (fol cs:{#3},{-#3}) -- cycle;
+    \path[fill=gray!30, opacity=0.6]                                % Triângulo de p < 0
+      (fol cs:{0},{0}) -- (fol cs:{-#3},{#3}) -- (fol cs:{-#3},{-#3}) -- cycle;
     \end{scope}
 
     % --- Pontos de interseção ---
-    \addplot[only marks, black!60, mark=*] coordinates {(#3,#3) (-#3,#3) (#3,-#3) (-#3,-#3)};
+    \fol@ponto{#3}{#3}\fol@ponto{-#3}{#3}\fol@ponto{#3}{-#3}\fol@ponto{-#3}{-#3}
 
   \end{axis}
 \end{tikzpicture}%
 }
 
-% Tabela de q -> retângulo de recorte. Cada entrada recebe #1, #2 (eixos) e #3 (a).
-\@namedef{CilindroNcone@1}#1#2#3{\CilindroNconeAux{#1}{#2}{#3}{0}{1}{0}{1}}
-\@namedef{CilindroNcone@2}#1#2#3{\CilindroNconeAux{#1}{#2}{#3}{-1}{0}{0}{1}}
-\@namedef{CilindroNcone@3}#1#2#3{\CilindroNconeAux{#1}{#2}{#3}{-1}{0}{-1}{0}}
-\@namedef{CilindroNcone@4}#1#2#3{\CilindroNconeAux{#1}{#2}{#3}{0}{1}{-1}{0}}
-\@namedef{CilindroNcone@t}#1#2#3{\CilindroNconeAux{#1}{#2}{#3}{-1}{1}{0}{1}}
-\@namedef{CilindroNcone@b}#1#2#3{\CilindroNconeAux{#1}{#2}{#3}{-1}{1}{-1}{0}}
-\@namedef{CilindroNcone@d}#1#2#3{\CilindroNconeAux{#1}{#2}{#3}{0}{1}{-1}{1}}
-\@namedef{CilindroNcone@e}#1#2#3{\CilindroNconeAux{#1}{#2}{#3}{-1}{0}{-1}{1}}
-\@namedef{CilindroNcone@r}#1#2#3{\CilindroNconeAux{#1}{#2}{#3}{0}{1}{-1}{1}}
-\@namedef{CilindroNcone@l}#1#2#3{\CilindroNconeAux{#1}{#2}{#3}{-1}{0}{-1}{1}}
-\@namedef{CilindroNcone@o}#1#2#3{\CilindroNconeAux{#1}{#2}{#3}{-1}{1}{-1}{1}}
-
-\newcommand{\CilindroNcone}[5][\fol@escala]{%
-  \def\fol@esc{#1}%
-  \@ifundefined{CilindroNcone@#5}%
-    {\PackageError{CilindroNcone}{q = '#5' invalido}{Use 1, 2, 3, 4, t, b, d, e (ou l, r) ou o.}}%
-    {\@nameuse{CilindroNcone@#5}{#2}{#3}{#4}}%
-}
+\newcommand{\CilindroNcone}{\@ifstar{\fol@girotrue\CilindroNcone@i}{\fol@girofalse\CilindroNcone@i}}
+\newcommand{\CilindroNcone@i}[5][\fol@escala]{\def\fol@esc{#1}%
+  \fol@qok{CilindroNcone}{#5}{}{}{\CilindroNconeAux{#2}{#3}{#4}{#5}}}
 % q = 1, 2, 3, 4 : parte da região num quadrante
 % q = t, b, d, e : metades: top, bottom, direita ou esquerda (l, r também valem)
 % q = o          : a região toda
@@ -418,69 +474,60 @@
 % Corte, num plano coordenado, do paraboloide v = h^2 e do cone v = |h|:
 % a parábola, as duas semirretas, os pontos de interseção (0,0) e (±1,1)
 % e parte da região entre as curvas (h^2 <= v <= |h|) sombreada.
+% Com *, o eixo fica na horizontal (h = v^2 e h = |v|).
 % Uso: \ParaboloideNcone{eixo horizontal}{eixo vertical}{q}
 % Ex.: \ParaboloideNcone{y}{z}{o}  % a região toda, no plano yz
-% Como a região fica toda acima do eixo horizontal, q tem só estas opções:
-% q = o, t       : a região toda
-% q = 1, d, r    : a parte da direita (1º quadrante)
-% q = 2, e, l    : a parte da esquerda (2º quadrante)
+% Como a região fica toda acima do eixo horizontal (com *, à direita do
+% vertical), q tem só estas opções:
+% sem *: q = o, t (toda), 1, d, r (direita), 2, e, l (esquerda)
+% com *: q = o, d, r (toda), 1, t (de cima), 4, b (de baixo)
 
-
-% Comando auxiliar, com a região definida explicitamente
-% #1, #2: eixos (horizontal e vertical)   #3, #4: domínio do sombreado, de #3 a #4
-\newcommand{\ParaboloideNconeAux}[4]{%
+% Comando auxiliar. #1, #2: eixos   #3: q
+\newcommand{\ParaboloideNconeAux}[3]{%
 \begin{tikzpicture}[scale=2*\fol@esc]
+  \fol@prep{#1}{#2}%
+  \fol@tq{p}{m}{-1,0,1}{}{north east}% rótulos abaixo e à esquerda do eixo horizontal
+  \fol@tq{a}{m}{0,1}{}{south east}%    rótulos acima e à esquerda do eixo vertical
+  \iffol@giro\pgfplotsset{fol@t/.append style={xmin=-0.6}}\else
+    \pgfplotsset{fol@t/.append style={ymin=-0.6}}\fi % estende o eixo: figura quadrada como as demais
   \begin{axis}[
       xlabel={$#1$}, ylabel={$#2$},
-      xtick={-1,0,1}, ytick={0,1},
-      x tick label style={anchor=north east}, % rótulos abaixo e à esquerda do eixo horizontal
-      y tick label style={anchor=south east}, % rótulos acima e à esquerda do eixo vertical
       width=7.3cm, height=7.3cm,
-      ymin=-0.6,                    % estende o eixo para baixo: figura quadrada como as demais
       every axis x label/.style={at={(ticklabel* cs:0.97)}, anchor=north},
       every axis y label/.style={at={(ticklabel* cs:0.97)}, anchor=east},
+      fol@t,
     ]
 
     % --- Linhas tracejadas ---
-    \addplot[Tracejado] coordinates {(-1,0) (-1,1)};
-    \addplot[Tracejado] coordinates {(-1,1) (1,1)};
-    \addplot[Tracejado] coordinates {(1,0) (1,1)};
+    \draw[Tracejado] (fol cs:{-1},{0}) -- (fol cs:{-1},{1});
+    \draw[Tracejado] (fol cs:{-1},{1}) -- (fol cs:{1},{1});
+    \draw[Tracejado] (fol cs:{1},{0}) -- (fol cs:{1},{1});
 
     % --- Curvas ---
-    \addplot[name path=parabola, domain=-1.2:1.2, samples=100, thick, blue] {x^2}
-      node[pos=0.7, below right, blue] {$#2 = #1^2$};
-    \addplot[name path=modulo, domain=-1.2:1.2, samples=100, thick, red] {abs(x)}
-      node[pos=0.8, above left, red] {$#2 = |#1|$};
+    \fol@curva[domain=-1.2:1.2, samples=100, thick, blue]{x}{x*x}
+      node[pos=0.7, fol@SE, blue] {$\fol@na = \fol@np^2$};
+    \fol@curva[domain=-1.2:1.2, samples=100, thick, red]{x}{abs(x)}
+      node[pos=0.8, fol@NW, red] {$\fol@na = |\fol@np|$};
 
-    % --- Região sombreada entre as curvas, no domínio escolhido (q) ---
-    \addplot[gray!30] fill between[of=parabola and modulo, soft clip={domain=#3:#4}];
+    % --- Região sombreada entre as curvas, recortada pela parte escolhida (q) ---
+    \begin{scope}
+    \fol@clip{#3}{2}{2}
+    \path[fill=gray!30]
+      plot[domain=-1:1, samples=100, variable=\t] (fol cs:{\t},{\t*\t}) -- plot[domain=1:-1, samples=100, variable=\t] (fol cs:{\t},{abs(\t)}) -- cycle;
+    \end{scope}
 
     % --- Pontos de interseção ---
-    \addplot[only marks, black!60, mark=*] coordinates {(-1,1) (1,1) (0,0)};
+    \fol@ponto{-1}{1}\fol@ponto{1}{1}\fol@ponto{0}{0}
 
   \end{axis}
 \end{tikzpicture}%
 }
 
-% Tabela de q -> domínio. Cada entrada recebe #1, #2 (eixos).
-\@namedef{ParaboloideNcone@o}#1#2{\ParaboloideNconeAux{#1}{#2}{-1}{1}}
-\@namedef{ParaboloideNcone@t}#1#2{\ParaboloideNconeAux{#1}{#2}{-1}{1}}
-\@namedef{ParaboloideNcone@1}#1#2{\ParaboloideNconeAux{#1}{#2}{0}{1}}
-\@namedef{ParaboloideNcone@d}#1#2{\ParaboloideNconeAux{#1}{#2}{0}{1}}
-\@namedef{ParaboloideNcone@r}#1#2{\ParaboloideNconeAux{#1}{#2}{0}{1}}
-\@namedef{ParaboloideNcone@2}#1#2{\ParaboloideNconeAux{#1}{#2}{-1}{0}}
-\@namedef{ParaboloideNcone@e}#1#2{\ParaboloideNconeAux{#1}{#2}{-1}{0}}
-\@namedef{ParaboloideNcone@l}#1#2{\ParaboloideNconeAux{#1}{#2}{-1}{0}}
-
-\newcommand{\ParaboloideNcone}[4][\fol@escala]{%
-  \def\fol@esc{#1}%
-  \@ifundefined{ParaboloideNcone@#4}%
-    {\PackageError{ParaboloideNcone}{q = '#4' invalido}{Use o, t, 1, d, r, 2, e ou l (3, 4 e b ficam abaixo do eixo, onde nao ha regiao).}}%
-    {\@nameuse{ParaboloideNcone@#4}{#2}{#3}}%
-}
-% q = o, t    : a região toda
-% q = 1, d, r : a parte da direita
-% q = 2, e, l : a parte da esquerda   (3, 4 e b não se aplicam)
+\newcommand{\ParaboloideNcone}{\@ifstar{\fol@girotrue\ParaboloideNcone@i}{\fol@girofalse\ParaboloideNcone@i}}
+\newcommand{\ParaboloideNcone@i}[4][\fol@escala]{\def\fol@esc{#1}%
+  \fol@qok{ParaboloideNcone}{#4}{3,4,b}{2,3,e,l}{\ParaboloideNconeAux{#2}{#3}{#4}}}
+% sem *: q = o, t (toda), 1, d, r (direita), 2, e, l (esquerda)   (3, 4 e b não se aplicam)
+% com *: q = o, d, r (toda), 1, t (de cima), 4, b (de baixo)      (2, 3, e e l não se aplicam)
 
 % Paraboloide N cone com eixos fixados, mais usuais.
 % Recebe #1 = q
@@ -493,44 +540,33 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%     Esfera e Cone     %%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-% Corte, num plano coordenado, da esfera h^2 + v^2 = r^2 e da metade de cima
-% do cone (phi = pi/4): o círculo, as semirretas v = |h|, os pontos de
-% interseção (±c, c), c = r/sqrt(2), e parte de uma região sombreada:
-%   \EsferaEcone : setor dentro da esfera E dentro do cone (acima do cone)
-%   \EsferaNcone : resto do disco, fora do cone (abaixo do cone)
+% Corte, num plano coordenado, da esfera h^2 + v^2 = r^2 e de um cone de 45°
+% (phi = pi/4): o círculo, as retas do cone, os pontos de interseção
+% (±c, c), c = r/sqrt(2), e parte de uma região sombreada:
+%   \EsferaEcone      : setor dentro da esfera E dentro do cone v = |h| (acima do cone)
+%   \EsferaNcone      : resto do disco, fora do cone (abaixo do cone)
+%   \EsferaEconeDuplo : dentro da esfera e dentro do cone de duas folhas v^2 = h^2
+%                       (setores de cima e de baixo)
+%   \EsferaNconeDuplo : dentro da esfera e fora do cone de duas folhas
+%                       (setores da direita e da esquerda)
+% Com *, o eixo do cone fica na horizontal (h = |v|, h^2 = v^2).
 % O 3º argumento é r^2, como na equação da esfera, para que os rótulos saiam
 % exatos: \EsferaEcone{x}{z}{2}{o} marca sqrt(2) e 1.
 % Uso: \EsferaEcone{eixo horizontal}{eixo vertical}{r^2}{q}
 % q = 1, 2, 3, 4, t, b, d, e (ou l, r), o, como no \EsferaNcilindro.
-% No \EsferaEcone a região fica acima do eixo: só o, t, 1, d, r, 2, e, l.
+% No \EsferaEcone a região fica acima do eixo: só o, t, 1, d, r, 2, e, l
+% (com *, à direita: só o, d, r, 1, 4, t, b).
 
-% Raiz exata para rótulos: \fol@raiz{n}{\macro} guarda em \macro o inteiro
-% sqrt(n), se n for quadrado perfeito, ou \sqrt{n}. n deve ser inteiro.
-\def\fol@raiz#1#2{%
-  \pgfmathtruncatemacro{\fol@rr}{round(sqrt(#1))}%
-  \pgfmathtruncatemacro{\fol@rq}{\fol@rr*\fol@rr}%
-  \ifnum\fol@rq=#1\relax\edef#2{\fol@rr}\else\edef#2{\noexpand\sqrt{#1}}\fi
-}
+% Regiões sombreadas, em coordenadas lógicas. Usam \EK@r (raio) e \EK@c (coordenada das interseções).
+\def\EK@setor#1{\path[fill=gray!30, opacity=0.6] (fol cs:{0},{0}) -- plot[domain=#1, samples=100, variable=\t] (fol cs:{\EK@r*cos(\t)},{\EK@r*sin(\t)}) -- cycle;}
+\def\EK@regiao@E{\EK@setor{45:135}}                     % Setor de 45° a 135°
+\def\EK@regiao@N{\EK@setor{135:405}}                    % Setor de 135° a 405°
+\def\EK@regiao@EE{\EK@setor{45:135}\EK@setor{225:315}}  % Setores de cima e de baixo
+\def\EK@regiao@NN{\EK@setor{-45:45}\EK@setor{135:225}}  % Setores dos lados
 
-% Regiões sombreadas. Usam \EK@r (raio) e \EK@c (coordenada das interseções).
-\def\EK@regiao@E{%
-    \path[fill=gray!30, opacity=0.6]                               % Setor de 45° a 135°
-      (axis cs:0,0) -- (axis cs:\EK@c,\EK@c)
-      arc[start angle=45, end angle=135, radius=\EK@r]
-      -- cycle;
-}
-\def\EK@regiao@N{%
-    \path[fill=gray!30, opacity=0.6]                               % Setor de 135° a 405°
-      (axis cs:0,0) -- (axis cs:-\EK@c,\EK@c)
-      arc[start angle=135, end angle=405, radius=\EK@r]
-      -- cycle;
-}
-
-% Comando auxiliar, com a região definida explicitamente
-% #1, #2: eixos (horizontal e vertical)   #3: r^2   #4: região (E ou N)
-% #5, #6, #7, #8: retângulo de recorte do sombreado, em múltiplos de 1.2r:
-%   h de #5 a #6 e v de #7 a #8 (cada um -1, 0 ou 1)
-\newcommand{\EsferaConeAux}[8]{%
+% Comando auxiliar
+% #1, #2: eixos (horizontal e vertical)   #3: r^2   #4: região (E, N, EE ou NN)   #5: q
+\newcommand{\EsferaConeAux}[5]{%
 \begin{tikzpicture}[scale=2*\fol@esc]
   % === Cálculos automáticos ===
   \pgfmathsetmacro{\EK@r}{sqrt(#3)}                 % raio da esfera
@@ -538,6 +574,13 @@
   \fol@raiz{#3}{\EK@rl}                             % rótulos exatos
   \ifodd#3\relax\def\EK@cl{\sqrt{\frac{#3}{2}}}%
   \else\pgfmathtruncatemacro{\EK@m}{#3/2}\fol@raiz{\EK@m}{\EK@cl}\fi
+  \fol@prep{#1}{#2}%
+  \fol@tq{p}{m}{-\EK@r,\EK@c}{$-\EK@rl$,$\EK@cl$}{north east}% r só do lado negativo, longe do nome do eixo
+  \fol@tq{p}{e}{-\EK@c}{$-\EK@cl$}{north west}%                 -c à direita, longe de -r
+  \in@{,#4,}{,EE,NN,}%
+  \ifin@\fol@tq{a}{m}{\EK@c}{$\EK@cl$}{south east}\fol@tq{a}{e}{-\EK@c}{$-\EK@cl$}{north east}%
+  \else\fol@tq{a}{m}{\EK@c}{$\EK@cl$}{south east}\fi
+  \fol@lim{-1.2*\EK@r}{1.2*\EK@r}{-1.2*\EK@r}{1.2*\EK@r}%
 
   \begin{axis}[
       xlabel={$#1$}, ylabel={$#2$},
@@ -545,68 +588,56 @@
       clip=false,                      % rótulo do cone pode passar da área dos eixos
       every axis x label/.style={at={(ticklabel* cs:0.97)}, anchor=north},
       every axis y label/.style={at={(ticklabel* cs:0.97)}, anchor=east},
-      xmin=-1.2*\EK@r, xmax=1.2*\EK@r, ymin=-1.2*\EK@r, ymax=1.2*\EK@r,
-      xtick={-\EK@r,\EK@c}, xticklabels={$-\EK@rl$,$\EK@cl$}, % r só do lado negativo, longe do nome do eixo
-      x tick label style={anchor=north east},   % abaixo e à esquerda do tique...
-      extra x ticks={-\EK@c}, extra x tick labels={$-\EK@cl$},
-      extra x tick style={x tick label style={anchor=north west}}, % ...-c à direita, longe de -r
-      ytick={\EK@c}, yticklabels={$\EK@cl$},
-      y tick label style={anchor=south east},
+      fol@t,
     ]
 
     % --- Curvas ---
     \draw[thick, blue] (axis cs:0,0) circle [radius=\EK@r];                     % Círculo de raio r
-    \addplot[thick, red, domain=0:1.2*\EK@r, samples=2] ({x},{x})
-      node[pos=1, above, red] {$#2=|#1|$};                                       % Semirreta v = h
-    \addplot[thick, red, domain=0:1.2*\EK@r, samples=2] ({-x},{x});              % Semirreta v = -h
+    \in@{,#4,}{,EE,NN,}%
+    \ifin@                                                                       % Cone de duas folhas
+      \fol@curva[thick, red, domain=-1.2*\EK@r:1.2*\EK@r, samples=2]{x}{x}
+        node[pos=1, fol@N, red] {$\fol@na=|\fol@np|$};
+      \fol@curva[thick, red, domain=-1.2*\EK@r:1.2*\EK@r, samples=2]{x}{-x}
+        node[pos=1, fol@S, red] {$\fol@na=-|\fol@np|$};
+    \else                                                                        % Uma folha: a = |p|
+      \fol@curva[thick, red, domain=0:1.2*\EK@r, samples=2]{x}{x}
+        node[pos=1, fol@N, red] {$\fol@na=|\fol@np|$};
+      \fol@curva[thick, red, domain=0:1.2*\EK@r, samples=2]{-x}{x};
+    \fi
 
     % --- Região sombreada, recortada pela parte escolhida (q) ---
     \begin{scope}
-    \clip (axis cs:{#5*1.2*\EK@r},{#7*1.2*\EK@r}) rectangle (axis cs:{#6*1.2*\EK@r},{#8*1.2*\EK@r});
+    \fol@clip{#5}{1.2*\EK@r}{1.2*\EK@r}
     \csname EK@regiao@#4\endcsname
     \end{scope}
 
     % --- Linhas tracejadas ---
-    \addplot[Tracejado] coordinates {(-\EK@c,\EK@c) (\EK@c,\EK@c)};
-    \addplot[Tracejado] coordinates {(-\EK@c,0) (-\EK@c,\EK@c)};
-    \addplot[Tracejado] coordinates {(\EK@c,0) (\EK@c,\EK@c)};
+    \draw[Tracejado] (fol cs:{-\EK@c},{\EK@c}) -- (fol cs:{\EK@c},{\EK@c});
+    \draw[Tracejado] (fol cs:{-\EK@c},{0}) -- (fol cs:{-\EK@c},{\EK@c});
+    \draw[Tracejado] (fol cs:{\EK@c},{0}) -- (fol cs:{\EK@c},{\EK@c});
+    \in@{,#4,}{,EE,NN,}%
+    \ifin@
+      \draw[Tracejado] (fol cs:{-\EK@c},{-\EK@c}) -- (fol cs:{\EK@c},{-\EK@c});
+      \draw[Tracejado] (fol cs:{-\EK@c},{0}) -- (fol cs:{-\EK@c},{-\EK@c});
+      \draw[Tracejado] (fol cs:{\EK@c},{0}) -- (fol cs:{\EK@c},{-\EK@c});
+      \fol@ponto{-\EK@c}{-\EK@c}\fol@ponto{\EK@c}{-\EK@c}
+    \fi
 
     % --- Pontos de interseção ---
-    \addplot[only marks, black!60, mark=*] coordinates {(-\EK@c,\EK@c) (\EK@c,\EK@c) (0,0)};
+    \fol@ponto{-\EK@c}{\EK@c}\fol@ponto{\EK@c}{\EK@c}\fol@ponto{0}{0}
 
   \end{axis}
 \end{tikzpicture}%
 }
 
-% Tabela de q -> retângulo de recorte. Cada entrada recebe #1, #2 (eixos), #3 (r^2) e #4 (região).
-\@namedef{EsferaCone@1}#1#2#3#4{\EsferaConeAux{#1}{#2}{#3}{#4}{0}{1}{0}{1}}
-\@namedef{EsferaCone@2}#1#2#3#4{\EsferaConeAux{#1}{#2}{#3}{#4}{-1}{0}{0}{1}}
-\@namedef{EsferaCone@3}#1#2#3#4{\EsferaConeAux{#1}{#2}{#3}{#4}{-1}{0}{-1}{0}}
-\@namedef{EsferaCone@4}#1#2#3#4{\EsferaConeAux{#1}{#2}{#3}{#4}{0}{1}{-1}{0}}
-\@namedef{EsferaCone@t}#1#2#3#4{\EsferaConeAux{#1}{#2}{#3}{#4}{-1}{1}{0}{1}}
-\@namedef{EsferaCone@b}#1#2#3#4{\EsferaConeAux{#1}{#2}{#3}{#4}{-1}{1}{-1}{0}}
-\@namedef{EsferaCone@d}#1#2#3#4{\EsferaConeAux{#1}{#2}{#3}{#4}{0}{1}{-1}{1}}
-\@namedef{EsferaCone@e}#1#2#3#4{\EsferaConeAux{#1}{#2}{#3}{#4}{-1}{0}{-1}{1}}
-\@namedef{EsferaCone@r}#1#2#3#4{\EsferaConeAux{#1}{#2}{#3}{#4}{0}{1}{-1}{1}}
-\@namedef{EsferaCone@l}#1#2#3#4{\EsferaConeAux{#1}{#2}{#3}{#4}{-1}{0}{-1}{1}}
-\@namedef{EsferaCone@o}#1#2#3#4{\EsferaConeAux{#1}{#2}{#3}{#4}{-1}{1}{-1}{1}}
-
-\newcommand{\EsferaNcone}[5][\fol@escala]{%
-  \def\fol@esc{#1}%
-  \@ifundefined{EsferaCone@#5}%
-    {\PackageError{EsferaNcone}{q = '#5' invalido}{Use 1, 2, 3, 4, t, b, d, e (ou l, r) ou o.}}%
-    {\@nameuse{EsferaCone@#5}{#2}{#3}{#4}{N}}%
-}
-\newcommand{\EsferaEcone}[5][\fol@escala]{%
-  \def\fol@esc{#1}%
-  \in@{,#5,}{,3,4,b,}%
-  \ifin@\PackageError{EsferaEcone}{q = '#5' invalido}{A regiao fica acima do eixo: use o, t, 1, d, r, 2, e ou l.}%
-  \else
-  \@ifundefined{EsferaCone@#5}%
-    {\PackageError{EsferaEcone}{q = '#5' invalido}{Use o, t, 1, d, r, 2, e ou l.}}%
-    {\@nameuse{EsferaCone@#5}{#2}{#3}{#4}{E}}%
-  \fi
-}
+% Despacho comum: #1 = região, #2 = proibidos sem giro, #3 = com giro
+\def\EsferaCone@i#1#2#3{\@ifnextchar[{\EsferaCone@ii{#1}{#2}{#3}}{\EsferaCone@ii{#1}{#2}{#3}[\fol@escala]}}
+\def\EsferaCone@ii#1#2#3[#4]#5#6#7#8{\def\fol@esc{#4}%
+  \fol@qok{EsferaCone}{#8}{#2}{#3}{\EsferaConeAux{#5}{#6}{#7}{#1}{#8}}}
+\newcommand{\EsferaEcone}{\@ifstar{\fol@girotrue\EsferaCone@i{E}{3,4,b}{2,3,e,l}}{\fol@girofalse\EsferaCone@i{E}{3,4,b}{2,3,e,l}}}
+\newcommand{\EsferaNcone}{\@ifstar{\fol@girotrue\EsferaCone@i{N}{}{}}{\fol@girofalse\EsferaCone@i{N}{}{}}}
+\newcommand{\EsferaEconeDuplo}{\@ifstar{\fol@girotrue\EsferaCone@i{EE}{}{}}{\fol@girofalse\EsferaCone@i{EE}{}{}}}
+\newcommand{\EsferaNconeDuplo}{\@ifstar{\fol@girotrue\EsferaCone@i{NN}{}{}}{\fol@girofalse\EsferaCone@i{NN}{}{}}}
 
 % Esfera e cone com eixos fixados, mais usuais.
 % Recebe #1 = r^2 e #2 = q
@@ -621,72 +652,130 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%     Planos E Cone      %%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
-% O \CilindroNcone "deitado": as retas v = -a e v = a (planos), as retas
-% v = h e v = -h (cone de 45°), os pontos de interseção e parte da região
-% entre os planos e dentro do cone (|h| <= |v| <= a, os dois triângulos em
-% pé, de vértice na origem) sombreada.
+% As retas v = -a e v = a (planos), as retas v = h e v = -h (cone de 45°),
+% os pontos de interseção e parte da região entre os planos e dentro do cone
+% (|h| <= |v| <= a, os dois triângulos em pé, de vértice na origem) sombreada.
+% Com *, o eixo fica na horizontal (planos h = ±a, triângulos deitados).
 % Uso: \PlanosEcone{eixo horizontal}{eixo vertical}{a}{q}
 % Ex.: \PlanosEcone{y}{z}{2}{e}  % metade da esquerda, no plano yz
 % q = 1, 2, 3, 4, t, b, d, e (ou l, r), o, como no \CilindroNcone.
 
-% Comando auxiliar, com a região definida explicitamente
-% #1, #2: eixos (horizontal e vertical)   #3: altura dos planos (a)
-% #4, #5, #6, #7: retângulo de recorte do sombreado, em múltiplos de 1.3a:
-%   h de #4 a #5 e v de #6 a #7 (cada um -1, 0 ou 1)
-\newcommand{\PlanosEconeAux}[7]{%
+% Comando auxiliar. #1, #2: eixos   #3: posição dos planos (a)   #4: q
+\newcommand{\PlanosEconeAux}[4]{%
 \begin{tikzpicture}[scale=2*\fol@esc]
+  \fol@prep{#1}{#2}%
+  \fol@tq{p}{m}{-#3}{}{north east}\fol@tq{p}{e}{#3}{}{north west}% valor positivo abaixo e à direita do tique
+  \fol@tq{a}{m}{-#3,#3}{}{south east}%
+  \fol@lim{-1.3*#3}{1.3*#3}{-1.3*#3}{1.3*#3}%
   \begin{axis}[
       xlabel={$#1$}, ylabel={$#2$},
       axis equal image,             % mantém escala para os 45° ficarem corretos
-      xmin=-1.3*#3, xmax=1.3*#3, ymin=-1.3*#3, ymax=1.3*#3,
       clip=false,                   % permite que rótulos ultrapassem a área dos eixos
-      xtick={-#3}, ytick={-#3,#3},
-      extra x ticks={#3},           % valor positivo...
-      extra x tick style={x tick label style={anchor=north west}}, % ...abaixo e à direita do tique
-      x tick label style={anchor=north east}, % rótulos abaixo e à esquerda do eixo horizontal
-      y tick label style={anchor=south east}, % rótulos acima e à esquerda do eixo vertical
       every axis x label/.style={at={(ticklabel* cs:0.97)}, anchor=north},
       every axis y label/.style={at={(ticklabel* cs:0.97)}, anchor=east},
+      fol@t,
     ]
 
     % --- Linhas tracejadas ---
-    \addplot[Tracejado] coordinates {(#3,0) (#3,#3)};
-    \addplot[Tracejado] coordinates {(-#3,0) (-#3,-#3)};
+    \draw[Tracejado] (fol cs:{#3},{0}) -- (fol cs:{#3},{#3});
+    \draw[Tracejado] (fol cs:{-#3},{0}) -- (fol cs:{-#3},{-#3});
 
     % --- Curvas ---
-    \addplot[thick, blue, domain=-1.2*#3:1.2*#3, samples=2] ({x}, {#3}) node[pos=1, right, blue] {$#2=#3$};    % Reta v = a
-    \addplot[thick, blue, domain=-1.2*#3:1.2*#3, samples=2] ({x}, {-#3}) node[pos=1, right, blue] {$#2=-#3$};  % Reta v = -a
-    \addplot[thick, red, domain=-1.2*#3:1.2*#3, samples=2] {x} node[pos=1, above, red] {$#2=#1$};     % Reta v = h
-    \addplot[thick, red, domain=-1.2*#3:1.2*#3, samples=2] {-x} node[pos=0, above, red] {$#2=-#1$};   % Reta v = -h
+    \fol@curva[thick, blue, domain=-1.2*#3:1.2*#3, samples=2]{x}{#3} node[pos=1, fol@E, blue] {$\fol@na=#3$};    % Reta a = a
+    \fol@curva[thick, blue, domain=-1.2*#3:1.2*#3, samples=2]{x}{-#3} node[pos=1, fol@E, blue] {$\fol@na=-#3$};  % Reta a = -a
+    \fol@curva[thick, red, domain=-1.2*#3:1.2*#3, samples=2]{x}{x} node[pos=1, fol@N, red] {$\fol@na=\fol@np$};   % Reta a = p
+    \fol@curva[thick, red, domain=-1.2*#3:1.2*#3, samples=2]{x}{-x} node[pos=0, fol@N, red] {$\fol@na=-\fol@np$}; % Reta a = -p
 
     % --- Região sombreada, recortada pela parte escolhida (q) ---
     \begin{scope}
-    \clip (axis cs:{#4*1.3*#3},{#6*1.3*#3}) rectangle (axis cs:{#5*1.3*#3},{#7*1.3*#3});
-    \path[fill=gray!30, opacity=0.6]                                % Triângulo de cima
-      (axis cs:0,0) -- (axis cs:#3,#3) -- (axis cs:-#3,#3) -- cycle;
-    \path[fill=gray!30, opacity=0.6]                                % Triângulo de baixo
-      (axis cs:0,0) -- (axis cs:#3,-#3) -- (axis cs:-#3,-#3) -- cycle;
+    \fol@clip{#4}{1.3*#3}{1.3*#3}
+    \path[fill=gray!30, opacity=0.6]                                % Triângulo de a > 0
+      (fol cs:{0},{0}) -- (fol cs:{#3},{#3}) -- (fol cs:{-#3},{#3}) -- cycle;
+    \path[fill=gray!30, opacity=0.6]                                % Triângulo de a < 0
+      (fol cs:{0},{0}) -- (fol cs:{#3},{-#3}) -- (fol cs:{-#3},{-#3}) -- cycle;
     \end{scope}
 
     % --- Pontos de interseção ---
-    \addplot[only marks, black!60, mark=*] coordinates {(#3,#3) (-#3,#3) (#3,-#3) (-#3,-#3)};
+    \fol@ponto{#3}{#3}\fol@ponto{-#3}{#3}\fol@ponto{#3}{-#3}\fol@ponto{-#3}{-#3}
 
   \end{axis}
 \end{tikzpicture}%
 }
 
-% Tabela de q -> retângulo de recorte: a mesma do \CilindroNcone.
-\newcommand{\PlanosEcone}[5][\fol@escala]{%
-  \def\fol@esc{#1}%
-  \@ifundefined{CilindroNcone@#5}%
-    {\PackageError{PlanosEcone}{q = '#5' invalido}{Use 1, 2, 3, 4, t, b, d, e (ou l, r) ou o.}}%
-    {\begingroup\let\CilindroNconeAux\PlanosEconeAux\@nameuse{CilindroNcone@#5}{#2}{#3}{#4}\endgroup}%
-}
+\newcommand{\PlanosEcone}{\@ifstar{\fol@girotrue\PlanosEcone@i}{\fol@girofalse\PlanosEcone@i}}
+\newcommand{\PlanosEcone@i}[5][\fol@escala]{\def\fol@esc{#1}%
+  \fol@qok{PlanosEcone}{#5}{}{}{\PlanosEconeAux{#2}{#3}{#4}{#5}}}
 
 % Planos E cone com eixos fixados, mais usuais.
 % Recebe #1 = a e #2 = q
 \newcommand{\planosEconexz}[3][\fol@escala]{\PlanosEcone[#1]{x}{z}{#2}{#3}}
 \newcommand{\planosEconeyz}[3][\fol@escala]{\PlanosEcone[#1]{y}{z}{#2}{#3}}
+
+% \CilindroConePlano{eixo h}{eixo v}{a}{c}{q}: corte do cilindro de raio a, do
+% cone v = |h| (uma folha) e do plano v = c, com a região entre eles sombreada
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%   Cilindro, Cone e Plano   %%%%%%%%%%%%%%%%%%%%%%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+% Sólido dentro do cilindro de raio a, entre o cone v = |h| e o plano v = c:
+%   c >= a : acima do cone e abaixo do plano (|h| <= v <= c)
+%   c <= 0 : abaixo do cone e acima do plano (c <= v <= |h|)
+% Mostra as retas h = ±a, as semirretas v = |h|, a reta v = c, os pontos de
+% interseção e parte da região sombreada. Com *, o eixo fica na horizontal.
+% Uso: \CilindroConePlano{eixo horizontal}{eixo vertical}{a}{c}{q}
+% Ex.: \CilindroConePlano{x}{z}{2}{3}{o}   % dentro de x^2+y^2=4, entre z=sqrt(x^2+y^2) e z=3
+%      \CilindroConePlano{x}{z}{2}{-1}{d}  % ... entre z=-1 e o cone, metade da direita
+% q = 1, 2, 3, 4, t, b, d, e (ou l, r), o.
+
+% Comando auxiliar. #1, #2: eixos   #3: a   #4: c   #5: q
+\newcommand{\CilindroConePlanoAux}[5]{%
+\begin{tikzpicture}[scale=2*\fol@esc]
+  \fol@prep{#1}{#2}%
+  \pgfmathsetmacro{\CP@amin}{min(#4,0)-0.35*#3}\pgfmathsetmacro{\CP@amax}{max(#4,#3)+0.35*#3}
+  % Janela quadrada (como as demais figuras): lado L, centrada na região
+  \pgfmathsetmacro{\CP@L}{max(2.6*#3,\CP@amax-\CP@amin)}%
+  \pgfmathsetmacro{\CP@m}{(\CP@amin+\CP@amax)/2}%
+  \pgfmathsetmacro{\CP@amin}{\CP@m-\CP@L/2}\pgfmathsetmacro{\CP@amax}{\CP@m+\CP@L/2}
+  \fol@tq{p}{m}{-#3}{}{north east}\fol@tq{p}{e}{#3}{}{north west}%
+  \fol@tq{a}{m}{#3,#4}{}{south east}%
+  \fol@lim{-\CP@L/2}{\CP@L/2}{\CP@amin}{\CP@amax}%
+  \begin{axis}[
+      xlabel={$#1$}, ylabel={$#2$},
+      axis equal image,             % mantém escala para os 45° ficarem corretos
+      clip=false,
+      every axis x label/.style={at={(ticklabel* cs:0.97)}, anchor=north},
+      every axis y label/.style={at={(ticklabel* cs:0.97)}, anchor=east},
+      fol@t,
+    ]
+
+    % --- Linhas tracejadas ---
+    \draw[Tracejado] (fol cs:{#3},{0}) -- (fol cs:{#3},{#3});
+    \draw[Tracejado] (fol cs:{0},{#3}) -- (fol cs:{#3},{#3});
+
+    % --- Curvas ---
+    \fol@curva[thick, blue, domain=\CP@amin+0.1*#3:\CP@amax-0.1*#3, samples=2]{#3}{x} node[pos=1, fol@E, blue] {$\fol@np=#3$};   % Cilindro, p = a
+    \fol@curva[thick, blue, domain=\CP@amin+0.1*#3:\CP@amax-0.1*#3, samples=2]{-#3}{x} node[pos=1, fol@W, blue] {$\fol@np=-#3$}; % Cilindro, p = -a
+    \fol@curva[thick, red, domain=0:1.25*#3, samples=2]{x}{x} node[pos=1, fol@E, red] {$\fol@na=|\fol@np|$};  % Cone, a = |p|
+    \fol@curva[thick, red, domain=0:1.25*#3, samples=2]{-x}{x};
+    \fol@curva[thick, teal, domain=-1.25*#3:1.25*#3, samples=2]{x}{#4} node[pos=0, fol@W, teal] {$\fol@na=#4$}; % Plano a = c
+
+    % --- Região sombreada, recortada pela parte escolhida (q) ---
+    \begin{scope}
+    \fol@clip{#5}{2*#3+2*abs(#4)}{2*#3+2*abs(#4)}
+    \path[fill=gray!30, opacity=0.6]
+      (fol cs:{0},{0}) -- (fol cs:{#3},{#3}) -- (fol cs:{#3},{#4}) -- (fol cs:{-#3},{#4}) -- (fol cs:{-#3},{#3}) -- cycle;
+    \end{scope}
+
+    % --- Pontos de interseção ---
+    \fol@ponto{#3}{#3}\fol@ponto{-#3}{#3}\fol@ponto{#3}{#4}\fol@ponto{-#3}{#4}\fol@ponto{0}{0}
+
+  \end{axis}
+\end{tikzpicture}%
+}
+
+\newcommand{\CilindroConePlano}{\@ifstar{\fol@girotrue\CilindroConePlano@i}{\fol@girofalse\CilindroConePlano@i}}
+\newcommand{\CilindroConePlano@i}[6][\fol@escala]{\def\fol@esc{#1}%
+  \fol@qok{CilindroConePlano}{#6}{}{}{\CilindroConePlanoAux{#2}{#3}{#4}{#5}{#6}}}
 
 % \ParaboloideEparaboloide{eixo h}{eixo v}{a}{q}: corte dos paraboloides
 % h = v^2 e h = 2a^2 - v^2, de eixo horizontal, com a região entre eles sombreada
@@ -697,72 +786,65 @@
 % Corte, num plano que contém o eixo dos paraboloides, de h = v^2 e de
 % h = 2a^2 - v^2: as duas parábolas deitadas, os pontos de interseção
 % (a^2, ±a) e parte da região entre elas sombreada.
+% Com *, o eixo fica na vertical (v = h^2 e v = 2a^2 - h^2).
 % Ex.: x = y^2 + z^2 e x = 8 - y^2 - z^2 -> \ParaboloideEparaboloide{x}{y}{2}{o}
+%      z = x^2 + y^2 e z = 8 - x^2 - y^2 -> \ParaboloideEparaboloide*{x}{z}{2}{o}
 % Uso: \ParaboloideEparaboloide{eixo horizontal}{eixo vertical}{a}{q}
-% Como a região fica toda à direita do eixo vertical, q tem só estas opções:
-% q = o, d, r    : a região toda
-% q = t, 1       : a parte de cima
-% q = b, 4       : a parte de baixo
+% Como a região fica toda à direita do eixo vertical (com *, acima do
+% horizontal), q tem só estas opções:
+% sem *: q = o, d, r (toda), t, 1 (de cima), b, 4 (de baixo)
+% com *: q = o, t (toda), d, r, 1 (direita), e, l, 2 (esquerda)
 
-% Comando auxiliar. #1, #2: eixos   #3: a
-% #4, #5: faixa vertical do sombreado, em múltiplos de 1.3a (-1, 0 ou 1)
-\newcommand{\ParaboloideEparaboloideAux}[5]{%
+% Comando auxiliar. #1, #2: eixos   #3: a   #4: q
+\newcommand{\ParaboloideEparaboloideAux}[4]{%
 \begin{tikzpicture}[scale=2*\fol@esc]
-  \pgfmathtruncatemacro{\PP@a}{#3*#3}               % a^2, abscissa das interseções
+  \pgfmathtruncatemacro{\PP@a}{#3*#3}               % a^2, interseções
   \pgfmathtruncatemacro{\PP@b}{2*#3*#3}             % 2a^2, vértice da segunda parábola
+  \fol@prep{#1}{#2}%
+  \fol@tq{a}{m}{\PP@a,\PP@b}{}{south east}%  (sem *: abaixo e à direita do tique)
+  \fol@tq{p}{m}{-#3,#3}{}{north west}%       (sem *: acima e à esquerda do tique)
+  \fol@lim{-1.4*#3}{1.4*#3}{-0.25*\PP@b}{1.15*\PP@b}%
   \begin{axis}[
       xlabel={$#1$}, ylabel={$#2$},
       width=7.3cm, height=7.3cm,       % quadrada, como o \ParaboloideNcone
-      xmin=-0.25*\PP@b, xmax=1.15*\PP@b, ymin=-1.4*#3, ymax=1.4*#3,
       clip=false,
-      xtick={\PP@a,\PP@b}, ytick={-#3,#3},
-      x tick label style={anchor=north west}, % rótulos abaixo e à direita do tique
-      y tick label style={anchor=south east}, % rótulos acima e à esquerda do tique
       every axis x label/.style={at={(ticklabel* cs:0.97)}, anchor=north},
       every axis y label/.style={at={(ticklabel* cs:0.97)}, anchor=east},
+      fol@t,
     ]
 
     % --- Linhas tracejadas ---
-    \addplot[Tracejado] coordinates {(\PP@a,-#3) (\PP@a,#3)};
-    \addplot[Tracejado] coordinates {(0,#3) (\PP@a,#3)};
-    \addplot[Tracejado] coordinates {(0,-#3) (\PP@a,-#3)};
+    \draw[Tracejado] (fol cs:{-#3},{\PP@a}) -- (fol cs:{#3},{\PP@a});
+    \draw[Tracejado] (fol cs:{#3},{0}) -- (fol cs:{#3},{\PP@a});
+    \draw[Tracejado] (fol cs:{-#3},{0}) -- (fol cs:{-#3},{\PP@a});
 
     % --- Curvas ---
-    \addplot[name path=PP@esq, thick, blue, domain=-1.25*#3:1.25*#3, samples=100] ({x^2},{x})
-      node[pos=0, right, blue] {$#1=#2^2$};                                   % h = v^2
-    \addplot[name path=PP@dir, thick, red, domain=-1.25*#3:1.25*#3, samples=100] ({\PP@b-x^2},{x})
-      node[pos=0, below, red] {$#1=\PP@b-#2^2$};                             % h = 2a^2 - v^2
+    \fol@curva[thick, blue, domain=-1.25*#3:1.25*#3, samples=100]{x}{x*x}
+      node[pos=0, fol@N, blue] {$\fol@na=\fol@np^2$};                       % a = p^2
+    \fol@curva[thick, red, domain=-1.25*#3:1.25*#3, samples=100]{x}{\PP@b-x*x}
+      node[pos=0, fol@W, red] {$\fol@na=\PP@b-\fol@np^2$};                  % a = 2a^2 - p^2
 
-    % --- Região sombreada entre as curvas, na faixa escolhida (q) ---
-    % Região entre as parábolas, só na faixa escolhida. Use \t*\t, não \t^2:
-    % com \t negativo, \t^2 vira -1^2 = -1.
+    % --- Região entre as parábolas, recortada pela parte escolhida (q) ---
+    % Use \t*\t, não \t^2: com \t negativo, \t^2 vira -1^2 = -1.
+    \begin{scope}
+    \fol@clip{#4}{1.3*\PP@b}{1.3*\PP@b}
     \fill[gray!30, opacity=0.6]
-      plot[domain=#4*#3:#5*#3, samples=100, variable=\t] ({\t*\t},{\t})            % parábola da esquerda
-      -- plot[domain=#5*#3:#4*#3, samples=100, variable=\t] ({\PP@b-\t*\t},{\t})  % parábola da direita, de volta
+      plot[domain=-#3:#3, samples=100, variable=\t] (fol cs:{\t},{\t*\t})               % parábola de dentro
+      -- plot[domain=#3:-#3, samples=100, variable=\t] (fol cs:{\t},{\PP@b-\t*\t})      % parábola de fora, de volta
       -- cycle;
+    \end{scope}
 
     % --- Pontos de interseção ---
-    \addplot[only marks, black!60, mark=*] coordinates {(\PP@a,#3) (\PP@a,-#3) (0,0) (\PP@b,0)};
+    \fol@ponto{#3}{\PP@a}\fol@ponto{-#3}{\PP@a}\fol@ponto{0}{0}\fol@ponto{0}{\PP@b}
 
   \end{axis}
 \end{tikzpicture}%
 }
 
-% Tabela de q -> faixa vertical. Cada entrada recebe #1, #2 (eixos) e #3 (a).
-\@namedef{ParaboloideEparaboloide@o}#1#2#3{\ParaboloideEparaboloideAux{#1}{#2}{#3}{-1}{1}}
-\@namedef{ParaboloideEparaboloide@d}#1#2#3{\ParaboloideEparaboloideAux{#1}{#2}{#3}{-1}{1}}
-\@namedef{ParaboloideEparaboloide@r}#1#2#3{\ParaboloideEparaboloideAux{#1}{#2}{#3}{-1}{1}}
-\@namedef{ParaboloideEparaboloide@t}#1#2#3{\ParaboloideEparaboloideAux{#1}{#2}{#3}{0}{1}}
-\@namedef{ParaboloideEparaboloide@1}#1#2#3{\ParaboloideEparaboloideAux{#1}{#2}{#3}{0}{1}}
-\@namedef{ParaboloideEparaboloide@b}#1#2#3{\ParaboloideEparaboloideAux{#1}{#2}{#3}{-1}{0}}
-\@namedef{ParaboloideEparaboloide@4}#1#2#3{\ParaboloideEparaboloideAux{#1}{#2}{#3}{-1}{0}}
-
-\newcommand{\ParaboloideEparaboloide}[5][\fol@escala]{%
-  \def\fol@esc{#1}%
-  \@ifundefined{ParaboloideEparaboloide@#5}%
-    {\PackageError{ParaboloideEparaboloide}{q = '#5' invalido}{Use o, d, r, t, 1, b ou 4 (2, 3, e, l ficam a esquerda do eixo, onde nao ha regiao).}}%
-    {\@nameuse{ParaboloideEparaboloide@#5}{#2}{#3}{#4}}%
-}
+% Sem *, o eixo dos paraboloides fica na horizontal (giro); com *, na vertical.
+\newcommand{\ParaboloideEparaboloide}{\@ifstar{\fol@girofalse\ParaboloideEparaboloide@i}{\fol@girotrue\ParaboloideEparaboloide@i}}
+\newcommand{\ParaboloideEparaboloide@i}[5][\fol@escala]{\def\fol@esc{#1}%
+  \fol@qok{ParaboloideEparaboloide}{#5}{3,4,b}{2,3,e,l}{\ParaboloideEparaboloideAux{#2}{#3}{#4}{#5}}}
 
 % Paraboloides de eixo x, com eixos fixados. Recebe #1 = a e #2 = q
 \newcommand{\paraboloideEparaboloidexy}[3][\fol@escala]{\ParaboloideEparaboloide[#1]{x}{y}{#2}{#3}}
