@@ -126,18 +126,22 @@
 % Prepara um desenho. #1, #2: eixos (horizontal e vertical).
 % Define (fol cs:{p},{a}), plot[domain=domínio, samples=100, variable=\t] (fol cs:{p(\t)},{a(\t)}), \fol@curva[opções]{p(x)}{a(x)},
 % os nomes \fol@np e \fol@na das variáveis p e a, e as posições lógicas de
-% rótulos fol@N, fol@S, fol@E, fol@W, fol@NE, fol@NW, fol@SE, fol@SW.
+% rótulos fol@N, fol@S, fol@E, fol@W, fol@NE, fol@NW, fol@SE, fol@SW. Na ponta de
+% uma diagonal (|p| = |a|), fol@D<sinal de p><sinal de a> (p = +, m = -) põe o
+% rótulo acima ou abaixo, para a figura girada não ficar mais larga.
 \def\fol@prep#1#2{%
   \iffol@giro
     \let\fol@curva\fol@curva@g
     \def\fol@np{#2}\def\fol@na{#1}%
     \tikzset{fol@N/.style={right}, fol@S/.style={left}, fol@E/.style={above}, fol@W/.style={below},
              fol@NE/.style={above right}, fol@NW/.style={below right}, fol@SE/.style={above left}, fol@SW/.style={below left}}%
+    \tikzset{fol@Dpp/.style={above}, fol@Dpm/.style={above}, fol@Dmp/.style={below}}%
   \else
     \let\fol@curva\fol@curva@n
     \def\fol@np{#1}\def\fol@na{#2}%
     \tikzset{fol@N/.style={above}, fol@S/.style={below}, fol@E/.style={right}, fol@W/.style={left},
              fol@NE/.style={above right}, fol@NW/.style={above left}, fol@SE/.style={below right}, fol@SW/.style={below left}}%
+    \tikzset{fol@Dpp/.style={above}, fol@Dpm/.style={below}, fol@Dmp/.style={above}}%
   \fi
   \pgfplotsset{fol@t/.style={xtick=\empty, ytick=\empty}}%
 }
@@ -433,8 +437,8 @@
     % --- Curvas ---
     \fol@curva[thick, blue, domain=-1.2*#3:1.2*#3]{#3}{x} node[pos=0.85, fol@E, blue] {$\fol@np=#3$};   % Reta p = a
     \fol@curva[thick, blue, domain=-1.2*#3:1.2*#3]{-#3}{x} node[pos=0.85, fol@W, blue] {$\fol@np=-#3$}; % Reta p = -a
-    \fol@curva[thick, red, domain=-1.2*#3:1.2*#3, samples=2]{x}{x} node[pos=1, fol@N, red] {$\fol@na=\fol@np$};    % Reta a = p
-    \fol@curva[thick, red, domain=-1.2*#3:1.2*#3, samples=2]{x}{-x} node[pos=1, fol@S, red] {$\fol@na=-\fol@np$};  % Reta a = -p
+    \fol@curva[thick, red, domain=-1.2*#3:1.2*#3, samples=2]{x}{x} node[pos=1, fol@Dpp, red] {$\fol@na=\fol@np$};    % Reta a = p
+    \fol@curva[thick, red, domain=-1.2*#3:1.2*#3, samples=2]{x}{-x} node[pos=1, fol@Dpm, red] {$\fol@na=-\fol@np$};  % Reta a = -p
 
     % --- Região sombreada, recortada pela parte escolhida (q) ---
     \begin{scope}
@@ -596,12 +600,12 @@
     \in@{,#4,}{,EE,NN,}%
     \ifin@                                                                       % Cone de duas folhas
       \fol@curva[thick, red, domain=-1.2*\EK@r:1.2*\EK@r, samples=2]{x}{x}
-        node[pos=1, fol@N, red] {$\fol@na=|\fol@np|$};
+        node[pos=1, fol@Dpp, red] {$\fol@na=|\fol@np|$};
       \fol@curva[thick, red, domain=-1.2*\EK@r:1.2*\EK@r, samples=2]{x}{-x}
-        node[pos=1, fol@S, red] {$\fol@na=-|\fol@np|$};
+        node[pos=1, fol@Dpm, red] {$\fol@na=-|\fol@np|$};
     \else                                                                        % Uma folha: a = |p|
       \fol@curva[thick, red, domain=0:1.2*\EK@r, samples=2]{x}{x}
-        node[pos=1, fol@N, red] {$\fol@na=|\fol@np|$};
+        node[pos=1, fol@Dpp, red] {$\fol@na=|\fol@np|$};
       \fol@curva[thick, red, domain=0:1.2*\EK@r, samples=2]{-x}{x};
     \fi
 
@@ -683,8 +687,8 @@
     % --- Curvas ---
     \fol@curva[thick, blue, domain=-1.2*#3:1.2*#3, samples=2]{x}{#3} node[pos=1, fol@E, blue] {$\fol@na=#3$};    % Reta a = a
     \fol@curva[thick, blue, domain=-1.2*#3:1.2*#3, samples=2]{x}{-#3} node[pos=1, fol@E, blue] {$\fol@na=-#3$};  % Reta a = -a
-    \fol@curva[thick, red, domain=-1.2*#3:1.2*#3, samples=2]{x}{x} node[pos=1, fol@N, red] {$\fol@na=\fol@np$};   % Reta a = p
-    \fol@curva[thick, red, domain=-1.2*#3:1.2*#3, samples=2]{x}{-x} node[pos=0, fol@N, red] {$\fol@na=-\fol@np$}; % Reta a = -p
+    \fol@curva[thick, red, domain=-1.2*#3:1.2*#3, samples=2]{x}{x} node[pos=1, fol@Dpp, red] {$\fol@na=\fol@np$};   % Reta a = p
+    \fol@curva[thick, red, domain=-1.2*#3:1.2*#3, samples=2]{x}{-x} node[pos=0, fol@Dmp, red] {$\fol@na=-\fol@np$}; % Reta a = -p
 
     % --- Região sombreada, recortada pela parte escolhida (q) ---
     \begin{scope}
@@ -755,7 +759,7 @@
     % --- Curvas ---
     \fol@curva[thick, blue, domain=\CP@amin+0.1*#3:\CP@amax-0.1*#3, samples=2]{#3}{x} node[pos=1, fol@E, blue] {$\fol@np=#3$};   % Cilindro, p = a
     \fol@curva[thick, blue, domain=\CP@amin+0.1*#3:\CP@amax-0.1*#3, samples=2]{-#3}{x} node[pos=1, fol@W, blue] {$\fol@np=-#3$}; % Cilindro, p = -a
-    \fol@curva[thick, red, domain=0:1.25*#3, samples=2]{x}{x} node[pos=1, fol@E, red] {$\fol@na=|\fol@np|$};  % Cone, a = |p|
+    \fol@curva[thick, red, domain=0:1.25*#3, samples=2]{x}{x} node[pos=1, fol@Dpp, red] {$\fol@na=|\fol@np|$};  % Cone, a = |p|
     \fol@curva[thick, red, domain=0:1.25*#3, samples=2]{-x}{x};
     \fol@curva[thick, teal, domain=-1.25*#3:1.25*#3, samples=2]{x}{#4} node[pos=0, fol@W, teal] {$\fol@na=#4$}; % Plano a = c
 
